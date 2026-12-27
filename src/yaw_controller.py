@@ -18,7 +18,7 @@ class PIDGains:
     ki: float = 1800.0
     kd: float = 15.0
     d_filter_tau_s: float = 0.02
-    max_brake_force_n: float = 600.0
+    max_brake_force_n: float = 200.0  # straight line only: Pacejka kart spins above ~250 N there, and at far less in a turn
     anti_windup_gain: float = 6.0
 
     def __post_init__(self) -> None:

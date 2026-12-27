@@ -47,7 +47,7 @@ def run_benchmark() -> None:
         )
 
     print("\n=== 2. Constant-Radius (R=35 m) Understeer Sweep (Sedan) ===")
-    speeds = [10.0, 14.0, 18.0, 22.0, 26.0]
+    speeds = [8.0, 10.0, 12.0, 14.0, 16.0]  # up to 0.75 g: linear tyres mean nothing near the grip limit
     sweep = constant_radius_steer_sweep(understeer_car, radius_m=35.0, vx_samples_mps=speeds)
     for pt in sweep:
         print(
@@ -60,10 +60,10 @@ def run_benchmark() -> None:
         f"(analytical={math.degrees(understeer_car.understeer_gradient() * 9.80665):+.3f} deg/g)"
     )
 
-    print("\n=== 3. Closed-Loop PID Yaw Control vs. Open-Loop Under -90 N*m Disturbance ===")
+    print("\n=== 3. Closed-Loop PID Yaw Control vs. Open-Loop Under -40 N*m Disturbance ===")
     vx = 15.0
-    steer = math.radians(4.0)
-    disturbance = -90.0
+    steer = math.radians(1.0)  # about 0.44 g, inside what the tyres can give
+    disturbance = -40.0  # small enough to cancel without braking past a tyre's grip
     gains = PIDGains(kp=300.0, ki=1800.0, kd=50.0)
     r_ref = reference_yaw_rate(kart, vx, steer)
 
@@ -91,16 +91,16 @@ def run_benchmark() -> None:
     print("\n=== 4. Nonlinear Pacejka Friction-Circle Differential Braking ===")
     tire = PacejkaTireParams()
     nl = NonlinearBicycleModel(kart, tire, tire)
-    pure_steer = nl.simulate_step(vx_mps=15.0, steer_rad=math.radians(3.0), duration_s=1.5)
+    pure_steer = nl.simulate_step(vx_mps=15.0, steer_rad=math.radians(1.0), duration_s=1.5)
     with_brake = nl.simulate_step(
-        vx_mps=15.0, steer_rad=math.radians(3.0), left_rear_brake_n=120.0, duration_s=1.5
+        vx_mps=15.0, steer_rad=math.radians(1.0), left_rear_brake_n=120.0, duration_s=1.5
     )
     print(
-        f"  3 deg steer only:           r={math.degrees(pure_steer[-1].yaw_rate_rps):.2f} deg/s | "
+        f"  1.0 deg steer only:           r={math.degrees(pure_steer[-1].yaw_rate_rps):.2f} deg/s | "
         f"ay={pure_steer[-1].ay_mps2:.2f} m/s^2"
     )
     print(
-        f"  3 deg steer + 120 N L-rear: r={math.degrees(with_brake[-1].yaw_rate_rps):.2f} deg/s | "
+        f"  1.0 deg steer + 120 N L-rear: r={math.degrees(with_brake[-1].yaw_rate_rps):.2f} deg/s | "
         f"ay={with_brake[-1].ay_mps2:.2f} m/s^2"
     )
 

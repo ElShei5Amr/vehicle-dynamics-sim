@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
-from typing import List, Optional, Sequence
+from typing import List, Optional, Sequence, Union
 
 from bicycle_model import BicycleModel, VehicleParams
+from tire_model import NonlinearBicycleModel
 
 GRAVITY_MPS2 = 9.80665
 
@@ -85,32 +86,40 @@ def constant_radius_steer_sweep(
     vx_samples_mps: Sequence[float],
     duration_s: float = 3.0,
     dt_s: float = 0.005,
+    model: Optional[Union[BicycleModel, NonlinearBicycleModel]] = None,
 ) -> List[SweepPoint]:
-    """Simulate constant-radius cornering across speeds and record required steer angle."""
+    """Find, by simulation, the steer angle that holds the radius at each speed.
+
+    The steer angle comes only from repeated simulations, never from the analytical yaw gain, so
+    comparing the result with the analytical understeer gradient is a real test of both.
+    """
     if radius_m <= 1.0:
         raise ValueError("Corner radius_m must be greater than 1.0 m.")
     if not vx_samples_mps:
         raise ValueError("vx_samples_mps must not be empty.")
 
-    model = BicycleModel(params)
+    model = model or BicycleModel(params)
     points: List[SweepPoint] = []
 
     for vx in vx_samples_mps:
         if vx <= 0.5:
             raise ValueError("All speeds in vx_samples_mps must be > 0.5 m/s.")
-        gain = params.steady_state_yaw_gain(vx)
-        if gain <= 0.0:
-            raise ValueError(f"Vehicle unstable or non-positive yaw gain at vx={vx:.2f} m/s.")
-
         r_target = vx / radius_m
-        delta_cmd = r_target / gain
-        trace = model.simulate_step(vx_mps=vx, steer_rad=delta_cmd, duration_s=duration_s, dt_s=dt_s)
-        last = trace[-1]
+        delta_cmd = params.wheelbase_m / radius_m      # first guess: a car with no tyre slip
+        for _ in range(60):
+            last = model.simulate_step(vx_mps=vx, steer_rad=delta_cmd, duration_s=duration_s, dt_s=dt_s)[-1]
+            if abs(last.yaw_rate_rps - r_target) < 1e-9 * r_target:
+                break
+            if last.yaw_rate_rps <= 0.0 or abs(delta_cmd) > 1.0:
+                break
+            delta_cmd *= r_target / last.yaw_rate_rps
+        if abs(last.yaw_rate_rps - r_target) > 1e-3 * r_target:
+            raise ValueError(f"No steer angle holds a {radius_m:g} m radius at vx={vx:.2f} m/s.")
 
         points.append(
             SweepPoint(
                 vx_mps=vx,
-                ay_mps2=(vx * vx) / radius_m,
+                ay_mps2=last.ay_mps2,
                 steer_deg=math.degrees(delta_cmd),
                 beta_deg=math.degrees(last.beta_rad),
             )

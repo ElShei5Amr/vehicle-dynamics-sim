@@ -1,4 +1,9 @@
-"""2-DOF linear bicycle vehicle dynamics model with external yaw moment."""
+"""2-DOF linear bicycle vehicle dynamics model with external yaw moment.
+
+Tyre force grows in proportion to slip angle without limit, so results are only meaningful at low
+lateral acceleration (roughly below 0.4 g). Use NonlinearBicycleModel in tire_model.py above that.
+Forward speed is held constant: braking turns the kart but does not slow it down.
+"""
 
 from __future__ import annotations
 
@@ -36,7 +41,7 @@ class VehicleParams:
             raise ValueError("Forward speed vx_mps must be positive.")
         l = self.wheelbase_m
         kus = self.understeer_gradient()
-        return vx_mps / (l + kus * (vx_mps ** 2) * (1.0 / 9.80665) * 9.80665)
+        return vx_mps / (l + kus * vx_mps ** 2)
 
 
 @dataclass(frozen=True)

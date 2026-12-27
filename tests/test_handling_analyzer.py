@@ -7,6 +7,7 @@ import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
 from bicycle_model import VehicleParams  # noqa: E402
+from tire_model import NonlinearBicycleModel  # noqa: E402
 from handling_analyzer import (  # noqa: E402
     analyze_handling,
     compute_step_response_metrics,
@@ -53,6 +54,21 @@ class TestHandlingAnalyzer(unittest.TestCase):
         kus_est = estimate_understeer_gradient_from_sweep(points)
         self.assertAlmostEqual(kus_est, params.understeer_gradient(), places=7)
 
+    def test_sweep_with_nonlinear_tires_agrees_only_at_low_lateral_acceleration(self) -> None:
+        params = VehicleParams()
+        model = NonlinearBicycleModel(params)
+        fzf, fzr = model.axle_static_loads()
+        equal = VehicleParams(
+            cf_n_rad=2.0 * model.front_tire.small_angle_stiffness(0.5 * fzf),
+            cr_n_rad=2.0 * model.rear_tire.small_angle_stiffness(0.5 * fzr),
+        )
+        gentle = constant_radius_steer_sweep(equal, 60.0, [2.0, 4.0, 6.0], model=NonlinearBicycleModel(equal))
+        self.assertAlmostEqual(
+            estimate_understeer_gradient_from_sweep(gentle), equal.understeer_gradient(), delta=2e-4
+        )
+        with self.assertRaises(ValueError):    # 2 g is more than these tires can give
+            constant_radius_steer_sweep(equal, 11.0, [15.0], model=NonlinearBicycleModel(equal))
+
     def test_first_order_step_response_metrics_match_theory(self) -> None:
         tau = 0.25
         times = [k * 0.005 for k in range(601)]
@@ -70,7 +86,7 @@ class TestHandlingAnalyzer(unittest.TestCase):
         params = VehicleParams()
         gains = PIDGains(kp=300.0, ki=1800.0, kd=50.0)
         vx = 15.0
-        steer = math.radians(4.0)
+        steer = math.radians(1.5)  # about 0.66 g: more than that is beyond what these tires can give
         r_ref = reference_yaw_rate(params, vx, steer)
         trace = simulate_closed_loop_step_steer(params, gains, vx_mps=vx, steer_rad=steer, duration_s=2.5)
 

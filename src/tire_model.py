@@ -1,4 +1,7 @@
-"""Nonlinear Pacejka Magic-Formula tire model with load sensitivity and friction circle."""
+"""Nonlinear Pacejka Magic-Formula tire model with load sensitivity and friction circle.
+
+Assumes no left-right or front-rear load transfer, and holds forward speed constant.
+"""
 
 from __future__ import annotations
 

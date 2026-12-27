@@ -19,7 +19,7 @@ from yaw_controller import (  # noqa: E402
 class TestYawController(unittest.TestCase):
     def setUp(self) -> None:
         self.params = VehicleParams()
-        self.gains = PIDGains(kp=350.0, ki=1800.0, kd=15.0, max_brake_force_n=600.0)
+        self.gains = PIDGains(kp=350.0, ki=1800.0, kd=15.0)
 
     def test_reference_yaw_rate_clamps_to_friction_limit(self) -> None:
         vx = 18.0
@@ -57,7 +57,7 @@ class TestYawController(unittest.TestCase):
 
     def test_closed_loop_rejects_yaw_disturbance_better_than_open_loop(self) -> None:
         vx = 15.0
-        steer = math.radians(4.0)
+        steer = math.radians(1.5)
         disturbance = -90.0  # Unmodeled crosswind/asymmetric drag yaw torque [N*m]
 
         r_target = reference_yaw_rate(self.params, vx, steer, mu_tire=1.0)
